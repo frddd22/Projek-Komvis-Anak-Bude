@@ -1,0 +1,11 @@
+# Dataset deteksi 5 buah target (urutan = nomor kelas pada file label .txt)
+path: .
+train: images/train
+val: images/val
+
+names:
+  0: banana
+  1: mango
+  2: apple
+  3: avocado
+  4: papaya

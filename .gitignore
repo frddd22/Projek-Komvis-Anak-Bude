@@ -1,0 +1,14 @@
+venv/
+__pycache__/
+runs/
+uploads/*
+!uploads/.gitkeep
+dataset/**/*.jpg
+dataset/**/*.jpeg
+dataset/**/*.png
+dataset/**/*.webp
+models/*.pt
+models/*.pth
+models/*.keras
+*.db
+*.pyc

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fruit Freshness Detection AI — Dashboard Analisis</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo-box" aria-hidden="true">
+        <svg class="logo" viewBox="0 0 32 32">
+          <path d="M16 9c-5-3-11 0-11 7s5 12 8 12c1.5 0 2-.6 3-.6s1.5.6 3 .6c3 0 8-5 8-12s-6-10-11-7z" fill="currentColor"/>
+          <path d="M16 9c0-3 1.5-5.5 5-6.5-.2 3.2-1.8 5.3-5 6.5z" fill="#e9fff0"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title-row">
+          <h1>Fruit Freshness Detection AI</h1>
+          <span class="version-pill">v2.0</span>
+        </div>
+        <p>Deteksi jenis, grade mutu (A/B/C), dan kesegaran 5 buah target: <strong>Pisang, Mangga, Apel, Alpukat, &amp; Pepaya</strong>.</p>
+      </div>
+    </div>
+
+    <div class="header-badges">
+      <button class="chip chip-btn" id="btnMetrics" type="button" title="Lihat evaluasi akurasi, confusion matrix, dan keselarasan kelas">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Evaluasi Model</span>
+      </button>
+      <div class="chip" id="modelStatusChip" data-state="loading" title="Status kesiapan model AI">
+        <span class="dot"></span>
+        <span id="modelStatusText">Memuat model...</span>
+      </div>
+      <div class="chip" id="camStatus" data-state="off">
+        <span class="dot"></span>
+        <span id="camStatusText">Kamera mati</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Kolom Kiri: Stage Deteksi & Kontrol -->
+    <section class="stage-wrap" aria-label="Area deteksi buah">
+      <div class="stage-topbar">
+        <div class="mode-tabs" role="tablist" aria-label="Sumber gambar">
+          <button class="tab-btn active" id="tabCamera" role="tab" aria-selected="true" aria-controls="cameraControls" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10l4.55-2.28A1 1 0 0121 8.62v6.76a1 1 0 01-1.45.9L15 14v2a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h8a2 2 0 012 2v2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Kamera Real-Time</span>
+          </button>
+          <button class="tab-btn" id="tabUpload" role="tab" aria-selected="false" aria-controls="uploadControls" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Unggah &amp; Batch</span>
+          </button>
+        </div>
+
+        <span class="mode-badge" id="modeLabel">Siap</span>
+      </div>
+
+      <!-- Visual Stage -->
+      <div class="stage" id="stage" data-input="camera">
+        <video id="video" autoplay playsinline muted></video>
+        <img id="previewImage" alt="Pratinjau gambar buah" hidden>
+        <canvas id="overlay"></canvas>
+
+        <!-- Reticle sudut tipis saat kamera aktif -->
+        <div class="viewfinder" id="viewfinder" aria-hidden="true" hidden>
+          <span class="vf-corner tl"></span>
+          <span class="vf-corner tr"></span>
+          <span class="vf-corner bl"></span>
+          <span class="vf-corner br"></span>
+        </div>
+
+        <!-- HUD overlay saat aktif -->
+        <div class="stage-hud" id="stageHud" hidden>
+          <span class="hud-pill live" id="hudPrimary">LIVE</span>
+          <span class="hud-pill" id="hudLatency">-- ms</span>
+        </div>
+
+        <!-- Placeholder Mode Kamera -->
+        <div class="placeholder" id="cameraPlaceholder">
+          <div class="placeholder-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="13" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          </div>
+          <p class="placeholder-title">Arahkan salah satu dari 5 buah target ke webcam</p>
+          <p class="hint">Tekan <strong>Mulai Kamera</strong> di bawah, lalu arahkan <strong>Pisang, Mangga, Apel, Alpukat, atau Pepaya</strong>.</p>
+          <div class="step-pills" aria-hidden="true">
+            <span>1. Deteksi Lokasi</span>
+            <span class="step-sep">&rarr;</span>
+            <span>2. Grade A / B / C</span>
+            <span class="step-sep">&rarr;</span>
+            <span>3. Simpan &amp; Ekspor</span>
+          </div>
+        </div>
+
+        <!-- Dropzone Mode Unggah Gambar & Batch -->
+        <div class="dropzone" id="dropzone" hidden>
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          <div class="placeholder-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <p class="placeholder-title">Seret &amp; lepas 1 atau banyak foto buah di sini</p>
+          <p class="hint">Mendukung unggah satuan maupun batch hingga 20 foto sekaligus (JPG, PNG, WEBP).</p>
+          <button class="btn primary sm" id="btnChooseFile" type="button">Pilih Foto (Satuan / Batch)</button>
+        </div>
+      </div>
+
+      <!-- Strip thumbnail saat mode Batch -->
+      <div class="batch-strip" id="batchStrip" hidden>
+        <div class="batch-strip-head">
+          <span id="batchStripSummary">Batch</span>
+          <span class="hint-sm">Klik thumbnail untuk inspeksi bounding box per foto</span>
+        </div>
+        <div class="batch-thumbs" id="batchThumbs"></div>
+      </div>
+
+      <!-- Kontrol Mode Kamera -->
+      <div class="controls-card" id="cameraControls">
+        <div class="controls-row">
+          <button class="btn primary" id="btnStart" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor"/></svg>
+            <span>Mulai Kamera</span>
+          </button>
+          <button class="btn" id="btnPause" type="button" disabled>Jeda</button>
+          <button class="btn danger" id="btnStop" type="button" disabled>Hentikan</button>
+          <button class="btn ghost" id="btnSnapshotCam" type="button" disabled title="Tangkap frame saat ini, unduh PNG beranotasi, dan simpan ke riwayat DB">Simpan Foto</button>
+          <select class="select-cam" id="cameraSelect" aria-label="Pilih perangkat kamera" hidden></select>
+        </div>
+      </div>
+
+      <!-- Kontrol Mode Unggah -->
+      <div class="controls-card" id="uploadControls" hidden>
+        <div class="controls-row">
+          <button class="btn primary" id="btnUploadNew" type="button">Unggah Foto / Batch</button>
+          <button class="btn" id="btnReanalyze" type="button" disabled>Analisis Ulang</button>
+          <button class="btn ghost" id="btnSnapshotUpload" type="button" disabled>Unduh Anotasi</button>
+          <button class="btn danger" id="btnClearUpload" type="button" disabled>Bersihkan</button>
+        </div>
+        <div class="samples-bar" id="samplesBar" hidden>
+          <span class="samples-label">Contoh uji cepat:</span>
+          <div class="samples-list" id="samplesList"></div>
+        </div>
+      </div>
+
+      <!-- Pengaturan Deteksi -->
+      <div class="settings-bar">
+        <label class="range-control" for="confSlider">
+          <span>Ambang Deteksi</span>
+          <input type="range" id="confSlider" min="15" max="85" step="5" value="35">
+          <strong id="confValue">35%</strong>
+        </label>
+
+        <div class="settings-toggles">
+          <label class="switch-control" title="Batasi deteksi hanya untuk 5 buah target: Pisang, Mangga, Apel, Alpukat, dan Pepaya">
+            <input type="checkbox" id="fruitOnlyToggle" checked>
+            <span class="switch-track"></span>
+            <span>Hanya 5 Target</span>
+          </label>
+
+          <label class="switch-control" id="mirrorWrap">
+            <input type="checkbox" id="mirrorToggle" checked>
+            <span class="switch-track"></span>
+            <span>Cermin</span>
+          </label>
+
+          <label class="switch-control">
+            <input type="checkbox" id="voiceToggle" checked>
+            <span class="switch-track"></span>
+            <span>Suara hasil</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="alert" id="alertBox" role="alert" hidden>
+        <span id="alertText"></span>
+        <button class="alert-close" id="alertClose" type="button" aria-label="Tutup peringatan">&times;</button>
+      </div>
+    </section>
+
+    <!-- Kolom Kanan: Panel Hasil & Riwayat DB -->
+    <aside class="panel" aria-label="Hasil deteksi dan statistik">
+      <div class="panel-head">
+        <div>
+          <h2>Ringkasan Analisis</h2>
+          <p class="panel-scope" id="statsScopeLabel">Frame aktif</p>
+        </div>
+        <span class="fresh-score" id="freshScoreBadge">--</span>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <span class="num" id="statTotal">0</span>
+          <span class="lbl">Total</span>
+        </div>
+        <div class="stat fresh">
+          <span class="num" id="statFresh">0</span>
+          <span class="lbl">Segar (A)</span>
+        </div>
+        <div class="stat warning">
+          <span class="num" id="statWarning">0</span>
+          <span class="lbl">Kurang (B)</span>
+        </div>
+        <div class="stat rotten">
+          <span class="num" id="statRotten">0</span>
+          <span class="lbl">Busuk (C)</span>
+        </div>
+      </div>
+
+      <div class="ratio-wrap" aria-label="Distribusi kesegaran">
+        <div class="ratio-bar">
+          <div class="ratio-fresh" id="ratioFresh" style="width: 0%"></div>
+          <div class="ratio-warning" id="ratioWarning" style="width: 0%"></div>
+          <div class="ratio-rotten" id="ratioRotten" style="width: 0%"></div>
+        </div>
+        <div class="ratio-legend">
+          <span class="leg fresh" id="ratioFreshText">0% Segar</span>
+          <span class="leg warning" id="ratioWarningText">0% Kurang</span>
+          <span class="leg rotten" id="ratioRottenText">0% Busuk</span>
+        </div>
+      </div>
+
+      <div class="panel-tabs" role="tablist" aria-label="Tampilan panel kanan">
+        <button class="panel-tab active" id="panelTabCurrent" type="button" role="tab" aria-selected="true" aria-controls="currentPane">Hasil Aktif</button>
+        <button class="panel-tab" id="panelTabHistory" type="button" role="tab" aria-selected="false" aria-controls="historyPane">
+          <span>Riwayat DB</span>
+          <span class="count-pill" id="historyCount">0</span>
+        </button>
+      </div>
+
+      <div id="currentPane" role="tabpanel" aria-labelledby="panelTabCurrent">
+        <p class="active-item-caption" id="activeItemCaption" hidden></p>
+        <ul class="results" id="results">
+          <li class="empty">Belum ada buah target yang terdeteksi. Mulai kamera atau unggah foto Pisang, Mangga, Apel, Alpukat, atau Pepaya.</li>
+        </ul>
+      </div>
+
+      <div id="historyPane" role="tabpanel" aria-labelledby="panelTabHistory" hidden>
+        <div class="db-analytics">
+          <div class="db-summary" id="dbSummary">Total tersimpan: 0 inspeksi (0 buah)</div>
+          <div class="db-bar" aria-label="Proporsi riwayat database">
+            <span class="db-bar-fresh" id="dbBarFresh" style="width: 0%"></span>
+            <span class="db-bar-warning" id="dbBarWarning" style="width: 0%"></span>
+            <span class="db-bar-rotten" id="dbBarRotten" style="width: 0%"></span>
+          </div>
+          <div class="db-bar-legend" id="dbBarLegend">A: 0 &bull; B: 0 &bull; C: 0</div>
+        </div>
+
+        <div class="history-actions">
+          <button class="btn ghost xs" id="btnExportCsv" type="button" disabled>Ekspor CSV</button>
+          <button class="btn ghost xs" id="btnExportHistory" type="button" disabled>Ekspor JSON</button>
+          <button class="btn danger-ghost xs" id="btnClearHistory" type="button" disabled>Hapus Semua</button>
+        </div>
+
+        <ul class="history-list" id="historyList">
+          <li class="empty">Riwayat deteksi di database masih kosong.</li>
+        </ul>
+      </div>
+
+      <p class="note">
+        <strong>Catatan:</strong> Penilaian didasarkan pada analisis visual AI (YOLOv8 &amp; MobileNetV2), bukan uji laboratorium. Pencahayaan dan sudut kamera memengaruhi akurasi.
+      </p>
+    </aside>
+  </main>
+
+  <footer class="app-footer">
+    <span>Fruit Freshness Detection AI &bull; 5 Target: Pisang, Mangga, Apel, Alpukat, Pepaya</span>
+    <span>Grade A (&ge;70% Segar) &bull; Grade B (40–69% Kurang Segar) &bull; Grade C (&lt;40% Busuk)</span>
+  </footer>
+
+  <!-- Modal Evaluasi Model -->
+  <div class="modal-backdrop" id="metricsModal" hidden>
+    <div class="modal-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="metricsTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="metricsTitle">Evaluasi &amp; Metrik Model AI</h2>
+          <p class="modal-subtitle">Ringkasan performa pada data uji terpisah serta keselarasan kelas detector &amp; classifier.</p>
+        </div>
+        <button class="alert-close" id="btnCloseMetrics" type="button" aria-label="Tutup modal">&times;</button>
+      </div>
+      <div class="modal-body" id="metricsBody">
+        <p class="hint">Memuat laporan evaluasi...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi -->
+  <div class="modal-backdrop" id="confirmModal" hidden>
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal-head">
+        <h2 id="confirmTitle">Konfirmasi Tindakan</h2>
+        <button class="alert-close" id="btnConfirmCancelX" type="button" aria-label="Batal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text" id="confirmMessage">Apakah Anda yakin?</p>
+        <div class="confirm-actions">
+          <button class="btn ghost" id="btnConfirmCancel" type="button">Batal</button>
+          <button class="btn danger-solid" id="btnConfirmOk" type="button">Ya, Hapus</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+</body>
+</html>
